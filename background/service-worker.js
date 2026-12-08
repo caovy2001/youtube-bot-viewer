@@ -53,7 +53,10 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const stored = await chrome.storage.local.get([STATE_KEY, POOL_KEY]);
   const states = stored[STATE_KEY] || {};
-  const poolIds = (stored[POOL_KEY] || []).filter(id => id !== tabId);
+  const poolIds = stored[POOL_KEY] || [];
   delete states[tabId];
-  await chrome.storage.local.set({ [STATE_KEY]: states, [POOL_KEY]: poolIds });
+  const updates = { [STATE_KEY]: states };
+  // Do not overwrite a newly-created pool if an old tab's close event arrives late.
+  if (poolIds.includes(tabId)) updates[POOL_KEY] = poolIds.filter(id => id !== tabId);
+  await chrome.storage.local.set(updates);
 });
