@@ -10,29 +10,38 @@
   <main class="app">
     <header><div><p class="eyebrow">LOCAL QA TOOL</p><h1>Playback Monitor</h1></div><span class="local-pill">LOCAL</span></header>
     <section class="stats" aria-label="Playback statistics">
-      <article><span>Playing time</span><strong id="playing-time">0m</strong></article>
+      <article><span>Observed play time</span><strong id="playing-time">0m</strong></article>
       <article><span>Play sessions</span><strong id="sessions">0</strong></article>
       <article><span>Player errors</span><strong id="errors">0</strong></article>
     </section>
     <section class="add-panel">
-      <label for="video-url">YouTube video URL</label>
-      <div class="add-row"><input id="video-url" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"><button id="add-video" class="primary">Add</button></div>
-      <p id="form-message" class="hint" role="status">Videos are stored only in this browser.</p>
+      <label for="video-url">YouTube URL (one per line also supported)</label>
+      <textarea id="video-url" rows="3" placeholder="https://m.youtube.com/watch?v=..."></textarea>
+      <div class="add-row"><span class="hint">Mobile web URLs are preferred.</span><button id="add-video" class="primary">Add to queue</button></div>
+      <p id="form-message" class="hint" role="status">Queue and diagnostics stay in this browser.</p>
     </section>
     <section class="queue-panel">
       <div class="section-heading"><h2>Test queue</h2><span id="queue-count">0 videos</span></div>
       <ul id="video-list" class="video-list"></ul>
-      <p id="empty-state" class="empty">Add a YouTube URL to begin playback diagnostics.</p>
-      <button id="open-next" class="secondary full">Open next video</button>
+      <p id="empty-state" class="empty">Add YouTube URLs to begin playback diagnostics.</p>
+      <div class="button-row">
+        <button id="open-next" class="secondary">Open next</button>
+        <button id="open-all" class="secondary">Open all tabs</button>
+      </div>
+      <button id="mute-tabs" class="secondary full">Mute monitored tabs</button>
     </section>
     <section class="live-panel">
-      <div class="section-heading"><h2>Live playback</h2><span id="live-status" class="status">NO DATA</span></div>
+      <div class="section-heading"><h2>Open test tabs</h2><span id="tab-count">0 tabs</span></div>
+      <ul id="tab-list" class="tab-list"><li class="empty">No monitored tabs yet.</li></ul>
+    </section>
+    <section class="live-panel">
+      <div class="section-heading"><h2>Latest playback</h2><span id="live-status" class="status">NO DATA</span></div>
       <p id="live-title" class="live-title">No monitored video tab yet.</p>
       <div class="progress-track"><div id="progress" class="progress"></div></div>
       <div class="time-row"><span id="current-time">0:00</span><span id="duration">0:00</span></div>
-      <p id="live-detail" class="hint">Open a video, then press Play manually in YouTube.</p>
+      <p id="live-detail" class="hint">Press Play manually in each YouTube tab to run QA.</p>
     </section>
-    <footer>Monitoring only · No autoplay · No artificial views</footer>
+    <footer>Manual QA only · No autoplay · No looping · No artificial views</footer>
   </main>
   <script src="popup.js"></script>
 </body>
