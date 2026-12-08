@@ -41,7 +41,7 @@
     report();
   }
 
-  new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
+  chrome.runtime.onMessage.addListener((message) => {\n    if (message?.type === "PING") report();\n  });\n\n  new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
   attach();
   window.setInterval(() => { attach(); report(); }, 2000);
-})();
+})();\n
