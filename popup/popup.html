@@ -30,6 +30,22 @@
       </div>
       <button id="mute-tabs" class="secondary full">Mute monitored tabs</button>
     </section>
+    <section class="pool-panel">
+      <div class="section-heading"><h2>Dedicated QA Tab Pool</h2><span id="pool-count">0 tabs</span></div>
+      <p class="hint pool-description">Pool tabs are reserved for diagnostics. New pool tabs are muted by default.</p>
+      <div class="pool-create-row">
+        <label for="pool-size">Pool size</label>
+        <input id="pool-size" type="number" min="1" max="10" value="3">
+        <button id="create-pool" class="primary">Create pool</button>
+      </div>
+      <div class="button-row pool-controls">
+        <button id="start-scan" class="primary">Start QA scan</button>
+        <button id="pause-scan" class="secondary">Pause</button>
+        <button id="close-pool" class="secondary">Close pool</button>
+      </div>
+      <p id="pool-status" class="hint" role="status">QA scan is paused.</p>
+      <ul id="pool-list" class="tab-list"><li class="empty">No pool tabs yet.</li></ul>
+    </section>
     <section class="live-panel">
       <div class="section-heading"><h2>Open test tabs</h2><span id="tab-count">0 tabs</span></div>
       <ul id="tab-list" class="tab-list"><li class="empty">No monitored tabs yet.</li></ul>
@@ -41,7 +57,7 @@
       <div class="time-row"><span id="current-time">0:00</span><span id="duration">0:00</span></div>
       <p id="live-detail" class="hint">Press Play manually in each YouTube tab to run QA.</p>
     </section>
-    <footer>Manual QA only · No autoplay · No looping · No artificial views</footer>
+    <footer>Manual QA only · No autoplay · No playback looping · No artificial views</footer>
   </main>
   <script src="popup.js"></script>
 </body>
