@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Playback Monitor",
+  "version": "1.0.0",
+  "description": "Locally monitor YouTube playback health for manual QA and diagnostics.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["https://www.youtube.com/*"],
+  "background": { "service_worker": "background/service-worker.js" },
+  "action": { "default_title": "YouTube Playback Monitor", "default_popup": "popup/popup.html" },
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/watch*"],
+    "js": ["content/youtube-monitor.js"],
+    "run_at": "document_idle"
+  }]
+}
