@@ -1,8 +1,10 @@
 const VIDEO_KEY = "videoQueue";
 const STATE_KEY = "playbackStates";
 const STATS_KEY = "playbackStats";
+const POOL_KEY = "qaPoolTabIds";
+const SCAN_KEY = "qaScanRunning";
 const $ = (id) => document.getElementById(id);
-let queue = [], states = {}, stats = {}, mutedByTool = false;
+let queue = [], states = {}, stats = {}, poolIds = [], scanRunning = false;
 
 function parseVideoUrl(raw) {
   try {
@@ -55,7 +57,23 @@ function renderTabs() {
   entries.forEach(s=>{
     const li=document.createElement("li");li.className="tab-item";
     const title=document.createElement("strong");title.textContent=s.title||s.videoId||"YouTube";
-    const meta=document.createElement("small");meta.textContent=(s.status||"UNKNOWN")+" · "+formatTime(s.currentTime)+" / "+formatTime(s.duration);
+    const meta=document.createElement("small");meta.textContent=(s.status||"UNKNOWN")+" · "+formatTime(s.currentTime)+" / "+formatTime(s.duration)+(s.muted?" · MUTED":" · SOUND ON");
+    li.append(title,meta);list.append(li);
+  });
+}
+function renderPool() {
+  const list=$("pool-list"); list.replaceChildren();
+  $("pool-count").textContent=poolIds.length+" tabs";
+  $("start-scan").disabled=poolIds.length===0 || scanRunning;
+  $("pause-scan").disabled=!scanRunning;
+  $("close-pool").disabled=poolIds.length===0;
+  $("pool-status").textContent=scanRunning ? "QA scan running · checks pool tabs every 30 seconds without changing focus." : "QA scan is paused.";
+  if(!poolIds.length){const li=document.createElement("li");li.className="empty";li.textContent="No pool tabs yet.";list.append(li);return;}
+  poolIds.forEach((id,index)=>{
+    const state=states[id];
+    const li=document.createElement("li");li.className="tab-item";
+    const title=document.createElement("strong");title.textContent="Pool tab "+(index+1)+" · "+(state?.title||state?.videoId||"Loading");
+    const meta=document.createElement("small");meta.textContent=state ? state.status+" · "+(state.muted?"MUTED":"SOUND ON")+" · "+formatTime(state.currentTime)+" / "+formatTime(state.duration) : "Waiting for player diagnostics";
     li.append(title,meta);list.append(li);
   });
 }
@@ -71,14 +89,14 @@ function renderLive() {
 }
 async function openVideo(url) {
   await chrome.tabs.create({url,active:false});
-  $("form-message").textContent="Opened a mobile-web tab. Press Play manually to start the QA check.";
+  $("form-message").textContent="Opened a mobile-web tab. Playback remains manual.";
 }
 $("add-video").addEventListener("click",async()=>{
   const lines=$("video-url").value.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
   if(!lines.length){$("form-message").textContent="Paste at least one YouTube URL.";return;}
   let added=0, invalid=0, duplicate=0;
   for(const raw of lines){const url=parseVideoUrl(raw);if(!url){invalid++;continue;}const id=new URL(url).searchParams.get("v");if(queue.some(v=>v.id===id)){duplicate++;continue;}queue.push({id,url,addedAt:Date.now()});added++;}
-  await saveQueue(); $("video-url").value=""; $("form-message").textContent=`Added ${added}; duplicate ${duplicate}; invalid ${invalid}.`; renderQueue();
+  await saveQueue(); $("video-url").value=""; $("form-message").textContent="Added "+added+"; duplicate "+duplicate+"; invalid "+invalid+"."; renderQueue();
 });
 $("open-next").addEventListener("click",async()=>{
   if(!queue.length)return;
@@ -96,13 +114,56 @@ $("mute-tabs").addEventListener("click",async()=>{
   const tabs=await chrome.tabs.query({url:["https://www.youtube.com/watch*","https://m.youtube.com/watch*"]});
   let changed=0;
   for(const tab of tabs){if(!tab.id)continue;try{await chrome.tabs.sendMessage(tab.id,{type:"SET_MUTED",muted:true});changed++;}catch{}}
-  mutedByTool=true; $("form-message").textContent="Muted "+changed+" monitored tab(s).";
+  $("form-message").textContent="Muted "+changed+" monitored tab(s).";
+});
+$("create-pool").addEventListener("click",async()=>{
+  if(!queue.length){$("pool-status").textContent="Add videos to the queue before creating a pool.";return;}
+  const requested=Math.max(1,Math.min(10,Number.parseInt($("pool-size").value,10)||1));
+  const size=Math.min(requested,queue.length);
+  const oldIds=poolIds.slice();
+  await chrome.storage.local.set({[SCAN_KEY]:false});
+  await chrome.alarms.clear("qa-pool-scan");
+  for(const id of oldIds){try{await chrome.tabs.remove(id);}catch{}}
+  const created=[];
+  for(let i=0;i<size;i++){
+    const tab=await chrome.tabs.create({url:queue[i].url,active:false});
+    if(tab.id)created.push(tab.id);
+  }
+  poolIds=created;scanRunning=false;
+  await chrome.storage.local.set({[POOL_KEY]:poolIds,[SCAN_KEY]:false});
+  $("pool-status").textContent="Created "+poolIds.length+" dedicated QA tab(s). They are muted by the content monitor.";
+  renderPool();
+});
+$("start-scan").addEventListener("click",async()=>{
+  if(!poolIds.length)return;
+  scanRunning=true;
+  await chrome.storage.local.set({[SCAN_KEY]:true});
+  await chrome.alarms.create("qa-pool-scan",{periodInMinutes:0.5});
+  chrome.runtime.sendMessage({type:"RUN_QA_POOL_SCAN"}).catch(()=>{});
+  renderPool();
+});
+$("pause-scan").addEventListener("click",async()=>{
+  scanRunning=false;
+  await chrome.storage.local.set({[SCAN_KEY]:false});
+  await chrome.alarms.clear("qa-pool-scan");
+  renderPool();
+});
+$("close-pool").addEventListener("click",async()=>{
+  scanRunning=false;
+  await chrome.storage.local.set({[SCAN_KEY]:false});
+  await chrome.alarms.clear("qa-pool-scan");
+  for(const id of poolIds){try{await chrome.tabs.remove(id);}catch{}}
+  poolIds=[];
+  await chrome.storage.local.set({[POOL_KEY]:[]});
+  renderPool();
 });
 async function refresh(){
-  const stored=await chrome.storage.local.get([VIDEO_KEY,STATE_KEY,STATS_KEY]);
+  const stored=await chrome.storage.local.get([VIDEO_KEY,STATE_KEY,STATS_KEY,POOL_KEY,SCAN_KEY]);
   queue=stored[VIDEO_KEY]||[];states=stored[STATE_KEY]||{};stats=stored[STATS_KEY]||{};
+  poolIds=stored[POOL_KEY]||[];scanRunning=Boolean(stored[SCAN_KEY]);
   const tabs=await chrome.tabs.query({url:["https://www.youtube.com/watch*","https://m.youtube.com/watch*"]});
   for(const tab of tabs)if(tab.id)chrome.tabs.sendMessage(tab.id,{type:"PING"}).catch(()=>{});
-  renderQueue();renderTabs();renderLive();
+  renderQueue();renderTabs();renderLive();renderPool();
 }
-chrome.storage.onChanged.addListener(()=>refresh()); refresh();
+chrome.storage.onChanged.addListener(()=>refresh());
+refresh();
