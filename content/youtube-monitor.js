@@ -20,6 +20,8 @@
     const video=document.querySelector("video.html5-main-video")||document.querySelector("video");
     if(!video||video.__ytMonitorAttached)return;
     video.__ytMonitorAttached=true;
+    // Default to muted for tabs managed by this QA extension; never call play().
+    video.muted=true;
     ["playing","pause","waiting","stalled","ended","error","timeupdate","loadedmetadata","volumechange"].forEach(name=>video.addEventListener(name,report));
     report();
   }
